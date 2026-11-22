@@ -10,3 +10,4 @@ config.ts
 cdk.context.json
 cdk.out
 .env
+docs/decisions.md
