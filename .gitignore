@@ -1,13 +1,12 @@
-*.js
-!jest.config.js
-*.d.ts
 node_modules
-package-lock.json
-
-# CDK asset staging directory
-.cdk.staging
 cdk.out
-cdk.context.json
+*.js
+*.d.ts
+!lambda/*.mjs
+cdk.context.json.bak
 
-# Configuration
-**/*config.ts
+# Account-specific. Never commit.
+config.ts
+cdk.context.json
+cdk.out
+.env
