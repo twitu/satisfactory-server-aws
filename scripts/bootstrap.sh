@@ -5,8 +5,11 @@ export DEBIAN_FRONTEND=noninteractive
 export PATH=$PATH:/snap/bin
 
 # 4 GB swap: 8 GB of RAM is tight for a large factory.
-fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
-echo '/swapfile none swap sw 0 0' >> /etc/fstab
+if [ ! -f /swapfile ]; then
+  fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a || true
 
 dpkg --add-architecture i386
 add-apt-repository -y multiverse
@@ -14,7 +17,7 @@ apt-get update
 echo steam steam/question select "I AGREE" | debconf-set-selections
 echo steam steam/license note '' | debconf-set-selections
 apt-get install -y steamcmd lib32gcc-s1 unzip curl jq
-snap install aws-cli --classic
+snap install aws-cli --classic || true
 
 # Helper scripts (static files from the repo).
 install -m 755 /dev/stdin /usr/local/bin/sat-idle   <<'IDLE_EOF'
@@ -32,7 +35,14 @@ su - ubuntu -c "mkdir -p /home/ubuntu/.config/Epic/FactoryGame/Saved/SaveGames"
 su - ubuntu -c "aws s3 sync s3://$SAVE_BUCKET/saves/ /home/ubuntu/.config/Epic/FactoryGame/Saved/SaveGames/ --only-show-errors" || true
 
 # Install the game. Run as ubuntu: Valve advises against running steamcmd as root.
-su - ubuntu -c "/usr/games/steamcmd +force_install_dir /home/ubuntu/satisfactory +login anonymous +app_update 1690800 $STEAM_BETA validate +quit"
+# The first steamcmd run only updates itself and then fails an install with
+# "Missing configuration", so update first and retry. A failed install is not fatal:
+# satisfactory.service runs the update again on every start.
+su - ubuntu -c "/usr/games/steamcmd +quit" || true
+for try in 1 2 3; do
+  su - ubuntu -c "/usr/games/steamcmd +force_install_dir /home/ubuntu/satisfactory +login anonymous +app_update 1690800 $STEAM_BETA validate +quit" && break
+  sleep 10
+done
 
 cat > /etc/systemd/system/satisfactory.service <<EOF2
 [Unit]

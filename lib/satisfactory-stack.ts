@@ -18,6 +18,8 @@ export interface SatisfactoryProps extends cdk.StackProps {
   gameRecord: string;
   ctlDomain: string;
   certificateArn: string;
+  /** Secret path of the on/off page. The bookmarked link is the only credential. */
+  pageSecret: string;
   /** Optional. Leave empty to use the default VPC of the region. */
   vpcId?: string;
   instanceType: string;
@@ -31,8 +33,7 @@ export class SatisfactoryStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: SatisfactoryProps) {
     super(scope, id, props);
 
-    const ctlToken = process.env.CTL_TOKEN ?? this.node.tryGetContext('ctlToken');
-    if (!ctlToken) throw new Error('Set the on/off page token: CTL_TOKEN=<secret> npx cdk deploy');
+    if (!/^[A-Za-z0-9_-]{10,}$/.test(props.pageSecret)) throw new Error('pageSecret in config.ts must be 10+ URL-safe characters');
 
     // Default VPC unless a vpcId is configured. The default VPC has no owner stack,
     // so no other stack can break this one.
@@ -94,7 +95,7 @@ export class SatisfactoryStack extends cdk.Stack {
         .replace('@@DNS@@', read('dns-update.sh')),
     );
 
-    const instance = new ec2.Instance(this, 'Server', {
+    const instance = new ec2.Instance(this, 'SatisfactoryServer', {
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       instanceType: new ec2.InstanceType(props.instanceType),
@@ -120,7 +121,7 @@ export class SatisfactoryStack extends cdk.Stack {
       handler: 'ctl.handler',
       code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda')),
       timeout: cdk.Duration.seconds(15),
-      environment: { INSTANCE_ID: instance.instanceId, TOKEN: ctlToken, GAME_RECORD: props.gameRecord },
+      environment: { INSTANCE_ID: instance.instanceId, SECRET: props.pageSecret, GAME_RECORD: props.gameRecord },
     });
     ctl.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:DescribeInstances'], resources: ['*'] }));
     ctl.addToRolePolicy(new iam.PolicyStatement({
@@ -147,7 +148,7 @@ export class SatisfactoryStack extends cdk.Stack {
       target: route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(dist)),
     });
 
-    new cdk.CfnOutput(this, 'Page', { value: `https://${props.ctlDomain}` });
+    new cdk.CfnOutput(this, 'PageLink', { value: `https://${props.ctlDomain}/${props.pageSecret}/` });
     new cdk.CfnOutput(this, 'GameAddress', { value: props.gameRecord });
     new cdk.CfnOutput(this, 'SavesBucket', { value: saves.bucketName });
   }

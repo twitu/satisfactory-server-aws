@@ -1,10 +1,11 @@
 // On/off control for the Satisfactory instance. Served through a Lambda Function URL.
-// GET /            -> small HTML page
-// POST /api/{status|start|stop} with header x-token
+// The whole page lives under a secret path, so the bookmarked link is the only credential.
+// GET  /<secret>/             -> small HTML page
+// POST /<secret>/api/{status|start|stop}
 import { EC2Client, DescribeInstancesCommand, StartInstancesCommand, StopInstancesCommand } from '@aws-sdk/client-ec2';
 
 const ec2 = new EC2Client({});
-const { INSTANCE_ID, TOKEN, GAME_RECORD } = process.env;
+const { INSTANCE_ID, SECRET, GAME_RECORD } = process.env;
 
 const json = (code, body) => ({ statusCode: code, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -20,21 +21,23 @@ const PAGE = `<!doctype html><meta name=viewport content="width=device-width,ini
 <button onclick="go('start')">Start</button><button onclick="go('stop')">Stop</button>
 <p><small>Address: <b>${GAME_RECORD}</b>. It takes about 2 minutes after Start. It stops itself after the server is empty.</small></p>
 <script>
-const t=()=>localStorage.t||(localStorage.t=prompt('Token'));
-async function go(a){const r=await fetch('/api/'+a,{method:'POST',headers:{'x-token':t()}});
- if(r.status==401){localStorage.removeItem('t')}const j=await r.json();show(j)}
+const base=location.pathname.replace(/\/?$/,'/');
+async function go(a){const r=await fetch(base+'api/'+a,{method:'POST'});const j=await r.json();show(j)}
 function show(j){s.textContent=j.error?j.error:j.state+(j.ip?' ('+j.ip+')':'')}
 go('status');setInterval(()=>go('status'),15000);
 </script>`;
 
 export const handler = async (event) => {
   const method = event.requestContext.http.method;
+  const prefix = `/${SECRET}`;
   const path = event.rawPath;
-  if (method === 'GET' && path === '/') return { statusCode: 200, headers: { 'content-type': 'text/html' }, body: PAGE };
-  if (method !== 'POST' || !path.startsWith('/api/')) return json(404, { error: 'not found' });
-  if (event.headers['x-token'] !== TOKEN) return json(401, { error: 'bad token' });
+  if (path !== prefix && !path.startsWith(prefix + '/')) return json(404, { error: 'not found' });
+  const rest = path.slice(prefix.length) || '/';
 
-  const action = path.slice(5);
+  if (method === 'GET' && rest === '/') return { statusCode: 200, headers: { 'content-type': 'text/html' }, body: PAGE };
+  if (method !== 'POST' || !rest.startsWith('/api/')) return json(404, { error: 'not found' });
+
+  const action = rest.slice(5);
   const cur = await status();
   if (action === 'start' && ['stopped', 'stopping'].includes(cur.state)) {
     await ec2.send(new StartInstancesCommand({ InstanceIds: [INSTANCE_ID] }));
