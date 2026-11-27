@@ -21,7 +21,7 @@ const PAGE = `<!doctype html><meta name=viewport content="width=device-width,ini
 <button onclick="go('start')">Start</button><button onclick="go('stop')">Stop</button>
 <p><small>Address: <b>${GAME_RECORD}</b>. It takes about 2 minutes after Start. It stops itself after the server is empty.</small></p>
 <script>
-const base=location.pathname.replace(/\/?$/,'/');
+const base=location.pathname.replace(/\\/?$/,'/');
 async function go(a){const r=await fetch(base+'api/'+a,{method:'POST'});const j=await r.json();show(j)}
 function show(j){s.textContent=j.error?j.error:j.state+(j.ip?' ('+j.ip+')':'')}
 go('status');setInterval(()=>go('status'),15000);

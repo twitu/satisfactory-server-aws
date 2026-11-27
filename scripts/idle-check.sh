@@ -38,6 +38,9 @@ fi
 if [ "$active" = 1 ]; then echo "$now" > "$STATE/last_active"; exit 0; fi
 
 idle=$(( now - $(cat "$STATE/last_active") ))
+# last_active survives a stop. Count idle time from this boot, not from the last run.
+up=$(cut -d. -f1 /proc/uptime)
+[ "$idle" -gt "$up" ] && idle=$up
 if [ "$idle" -ge $(( IDLE_MINUTES * 60 )) ]; then
   echo "Idle for $idle s. Final backup, then stop."
   /usr/local/bin/sat-backup || true
