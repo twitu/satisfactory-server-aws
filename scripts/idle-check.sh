@@ -24,16 +24,15 @@ players() {
 
 active=0
 n=$(players 2>/dev/null || true)
-if [[ "$n" =~ ^[0-9]+$ ]]; then
-  [ "$n" -gt 0 ] && active=1
-else
-  # Fallback: received packets per second on the default interface since the last run.
-  iface=$(ip -o route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="dev") print $(i+1)}')
-  pk=$(cat "/sys/class/net/$iface/statistics/rx_packets")
-  prev=$(cat "$STATE/rx" 2>/dev/null || echo "$pk")
-  echo "$pk" > "$STATE/rx"
-  [ $(( (pk - prev) / 60 )) -ge 10 ] && active=1
-fi
+# Packet rate is read on every run. A player count of 0 only counts as idle if traffic is also low.
+iface=$(ip -o route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="dev") print $(i+1)}')
+pk=$(cat "/sys/class/net/$iface/statistics/rx_packets")
+prev=$(cat "$STATE/rx" 2>/dev/null || echo "$pk")
+echo "$pk" > "$STATE/rx"
+pps=$(( (pk - prev) / 60 ))
+[[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] && active=1
+[ "$pps" -ge 10 ] && active=1
+echo "players=${n:-api-failed} pps=$pps active=$active"
 
 if [ "$active" = 1 ]; then echo "$now" > "$STATE/last_active"; exit 0; fi
 
