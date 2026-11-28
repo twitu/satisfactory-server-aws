@@ -13,6 +13,7 @@ friends --HTTPS--> ctl.example.com/<secret>/ (CloudFront) --> Lambda URL --> sta
 - **On/off page.** A small web page (CloudFront in front of a Lambda Function URL, no API Gateway). It lives under a secret path, so you bookmark the link and need no login. Anyone who has the link can start and stop the server. Press Start, wait about 2 minutes. To rotate the link, change `pageSecret` and redeploy.
 - **Stops itself.** The box stops after `idleMinutes` (default 30) with no players. It reads the player count from the local server API. If that fails, it uses the packet rate.
 - **Stable name, no Elastic IP.** The box writes its own public IP to a Route53 A record at every boot. The IAM policy allows that one record only.
+- **Latest saves.** The page lists the newest save of each game with its time and size, and a download link.
 - **Saves in S3.** Synced every 30 minutes and before each stop. A save of the same name is overwritten (no versioning). A new instance restores them on first boot.
 - **No SSH.** Use SSM Session Manager. IMDSv2 is required. The disk is encrypted gp3.
 - **Updates on every start.** `steamcmd` runs before the server starts, so it matches client versions.

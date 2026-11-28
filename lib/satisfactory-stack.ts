@@ -121,13 +121,14 @@ export class SatisfactoryStack extends cdk.Stack {
       handler: 'ctl.handler',
       code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda')),
       timeout: cdk.Duration.seconds(15),
-      environment: { INSTANCE_ID: instance.instanceId, SECRET: props.pageSecret, GAME_RECORD: props.gameRecord },
+      environment: { INSTANCE_ID: instance.instanceId, SECRET: props.pageSecret, GAME_RECORD: props.gameRecord, SAVES_BUCKET: saves.bucketName },
     });
     ctl.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:DescribeInstances'], resources: ['*'] }));
     ctl.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ec2:StartInstances', 'ec2:StopInstances'],
       resources: [`arn:aws:ec2:${this.region}:${this.account}:instance/${instance.instanceId}`],
     }));
+    saves.grantRead(ctl, 'saves/*');
     const fnUrl = ctl.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
     const dist = new cloudfront.Distribution(this, 'Cdn', {
